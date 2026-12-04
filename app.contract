@@ -119,7 +119,7 @@ fn money(n: number, decimals: bool): string = (not decimals ? formatNumber(round
   : n >= 1 or n == 0
   ? `${formatNumber(floor(round(n * 100) / 100), "decimal")}${formatDecimal(round(n * 100) - floor(round(n * 100) / 100) * 100, 2).slice(1)}`
   : formatDecimal(round(n * 10000), 4))
-// The field's own text while you edit it: exact, ungrouped.
+// The text you edit: exact and ungrouped in state; the row groups it as it shows it (`groupedExpr`).
 fn plain(n: number, decimals: bool): string = (not decimals ? `${round(n)}`
   : n >= 1 or n == 0 ? formatDecimal(round(n * 100), 2) : formatDecimal(round(n * 10000), 4))
 fn pad2(n: number): string = n < 10 ? `0${n}` : `${n}`
@@ -129,7 +129,18 @@ fn lasts(months: number): string = (months < 0 ? "Forever: the balance never run
   : months < 12 ? `${months} ${months == 1 ? "month" : "months"}`
   : months % 12 == 0 ? `${floor(months / 12)} ${months == 12 ? "year" : "years"}`
   : `${floor(months / 12)} ${months < 24 ? "year" : "years"} ${months % 12} ${months % 12 == 1 ? "month" : "months"}`)
-fn numberOf(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn numberOf(text: string): number = match parseNumber(text.replaceAll(",", "")) { case some(n) => n, case none => 0 }
+// A currency field groups its thousands as you type: "20000" reads "20,000", "1234.5" "1,234.5".
+// Only digits and one point are kept; a comma typed last, on a keypad whose decimal key is the comma,
+// is the point. Whole digits past the fifteenth are dropped: a number is exact no further.
+fn digits(v: string): string = (v.endsWith(",") and not v.includes(".") ? `${v.slice(0, -1)}.` : v).split("").filter(c => "0123456789.".includes(c)).join("")
+fn groupedWhole(d: string): string = match parseNumber(d.slice(0, 15)) { case some(n) => formatNumber(n, "decimal"), case none => "" }
+fn groupedDigits(d: string): string = (not d.includes(".") ? groupedWhole(d)
+  : `${d.startsWith(".") ? "0" : groupedWhole(d.slice(0, d.indexOf(".")))}.${d.slice(d.indexOf(".") + 1).replaceAll(".", "")}`)
+fn grouped(v: string): string = groupedDigits(digits(v))
+// The keypad's expression with each of its numbers grouped: "20000×3" reads "20,000×3".
+fn groupedNumber(v: string): string = v.startsWith("-") ? `-${grouped(v.slice(1))}` : grouped(v)
+fn groupedExpr(v: string): string = (v.split("+").map(a => a.split("−").map(b => b.split("×").map(c => c.split("÷").map(d => d.split("%").map(e => groupedNumber(e)).join("%")).join("÷")).join("×")).join("−")).join("+"))
 // "just now", "5 minutes ago", "3 hours ago", "2 days ago".
 fn ago(ms: number): string = (ms < 60000 ? "just now"
   : ms < 3600000 ? `${floor(ms / 60000)} ${floor(ms / 60000) == 1 ? "minute" : "minutes"} ago`
@@ -157,7 +168,7 @@ component Curzi
   // The growth calculator's inputs, as typed.
   // "grow" compounds additions; "withdraw" takes a withdrawal out each period until the money is gone.
   state growthMode = "grow" persist
-  state startText = "10000" persist
+  state startText = "10,000" persist
   state rateText = "7" persist
   state yearsText = "20" persist
   state additionText = "500" persist
@@ -166,8 +177,8 @@ component Curzi
   state withdrawalText = "500" persist
   state scenarioName = ""
   // The mortgage calculator's inputs, as typed. Canada's semi-annual compounding by default.
-  state priceText = "500000" persist
-  state downText = "100000" persist
+  state priceText = "500,000" persist
+  state downText = "100,000" persist
   state mortgageRateText = "5" persist
   state amortizationText = "25" persist
   state termText = "5" persist
@@ -231,24 +242,24 @@ component Curzi
     keypad = false
     nav = select(nav, name)
   action editStart(v: string)
-    startText = v
+    startText = grouped(v)
   action editRate(v: string)
     rateText = v
   action editYears(v: string)
     yearsText = v
   action editAddition(v: string)
-    additionText = v
+    additionText = grouped(v)
   action setFrequency(v: string)
     frequency = v
   action editInflation(v: string)
     inflationText = v
   action editWithdrawal(v: string)
-    withdrawalText = v
+    withdrawalText = grouped(v)
   action setMode(m: string)
     growthMode = m
   // Grow's result becomes Withdraw's starting balance: plan the saving, then the spending, in one go.
   action transferToWithdraw
-    startText = formatDecimal(round(growth.final * 100), 2)
+    startText = grouped(formatDecimal(round(growth.final * 100), 2))
     growthMode = "withdraw"
   action openSave
     scenarioName = `comparison${pad2(scenarios.length + 1)}`
@@ -270,22 +281,22 @@ component Curzi
     match first(scenarios.filter(x => x.id == id))
       case some(x)
         growthMode = x.mode
-        startText = formatDecimal(round(x.start * 100), 2)
+        startText = grouped(formatDecimal(round(x.start * 100), 2))
         rateText = `${x.rate}`
         yearsText = `${x.years}`
         frequency = x.frequency
         inflationText = `${x.inflation}`
         if x.mode == "withdraw"
-          withdrawalText = formatDecimal(round(x.amount * 100), 2)
+          withdrawalText = grouped(formatDecimal(round(x.amount * 100), 2))
         else
-          additionText = formatDecimal(round(x.amount * 100), 2)
+          additionText = grouped(formatDecimal(round(x.amount * 100), 2))
         nav = back(nav)
       case none
         nav = back(nav)
   action editPrice(v: string)
-    priceText = v
+    priceText = grouped(v)
   action editDown(v: string)
-    downText = v
+    downText = grouped(v)
   action editMortgageRate(v: string)
     mortgageRateText = v
   action editAmortization(v: string)
@@ -297,9 +308,9 @@ component Curzi
   action setCompounding(v: string)
     compounding = v
   action editExtra(v: string)
-    extraText = v
+    extraText = grouped(v)
   action editLump(v: string)
-    lumpText = v
+    lumpText = grouped(v)
   action openMortgageChart
     nav = push(nav, path("mchart"))
   action openMortgageTable
@@ -429,7 +440,7 @@ component Curzi
                             // The amount is a number you tap, not a form field; the base row shows what you typed.
                             row press=begin(r.code) role="button" tabindex=0 justify-content="end" min-width=0 padding="4px 0"
                               aria-label=`Amount in ${r.name}` testId=`amount-${r.code}`
-                              text (r.code == base ? (draft == "" ? held : draft) : money(convert(amount, baseRate, r.rate), decimals))
+                              text (r.code == base ? groupedExpr(draft == "" ? held : draft) : money(convert(amount, baseRate, r.rate), decimals))
                                 font-family="ui-monospace" font-size="1.25rem" font-weight=600 font-variant-numeric="tabular-nums"
                                 // While editing: grey until the first key replaces the old number, then the accent.
                                 color=(keypad and r.code == base ? (fresh or draft == "" ? "-exact-secondary-label" : "AccentColor") : "-exact-label")
@@ -509,7 +520,7 @@ component Curzi
                 section
                   row
                     text "Starting balance"
-                    input value=startText input=editStart inputmode="decimal" aria-label="Starting balance" text-align="end" flex=1 min-width=0 testId="start"
+                    input value=grouped(startText) input=editStart inputmode="decimal" aria-label="Starting balance" text-align="end" flex=1 min-width=0 testId="start"
                   row
                     text "Annual return"
                     input value=rateText input=editRate inputmode="decimal" aria-label="Annual return, percent" text-align="end" flex=1 min-width=0 testId="rate"
@@ -521,11 +532,11 @@ component Curzi
                       text "years" color="-exact-secondary-label"
                     row
                       text "Periodic addition"
-                      input value=additionText input=editAddition inputmode="decimal" aria-label="Periodic addition" text-align="end" flex=1 min-width=0 testId="addition"
+                      input value=grouped(additionText) input=editAddition inputmode="decimal" aria-label="Periodic addition" text-align="end" flex=1 min-width=0 testId="addition"
                   else
                     row
                       text "Periodic withdrawal"
-                      input value=withdrawalText input=editWithdrawal inputmode="decimal" aria-label="Periodic withdrawal" text-align="end" flex=1 min-width=0 testId="withdrawal"
+                      input value=grouped(withdrawalText) input=editWithdrawal inputmode="decimal" aria-label="Periodic withdrawal" text-align="end" flex=1 min-width=0 testId="withdrawal"
                   row
                     text (withdrawing ? "Compound and withdraw" : "Compound and add")
                     select value=frequency change=setFrequency aria-label="Compound and add" testId="frequency"
@@ -649,10 +660,10 @@ component Curzi
                 section
                   row
                     text "Home price"
-                    input value=priceText input=editPrice inputmode="decimal" aria-label="Home price" text-align="end" flex=1 min-width=0 testId="price"
+                    input value=grouped(priceText) input=editPrice inputmode="decimal" aria-label="Home price" text-align="end" flex=1 min-width=0 testId="price"
                   row
                     text "Down payment"
-                    input value=downText input=editDown inputmode="decimal" aria-label="Down payment" text-align="end" flex=1 min-width=0 testId="down"
+                    input value=grouped(downText) input=editDown inputmode="decimal" aria-label="Down payment" text-align="end" flex=1 min-width=0 testId="down"
                     text `${downPercent.toFixed(1)}%` color="-exact-secondary-label" font-variant-numeric="tabular-nums" testId="down-percent"
                   row
                     text "Interest rate"
@@ -687,10 +698,10 @@ component Curzi
                     text "Overpayments"
                   row
                     text "Extra per payment"
-                    input value=extraText input=editExtra inputmode="decimal" aria-label="Extra per payment" text-align="end" flex=1 min-width=0 testId="extra"
+                    input value=grouped(extraText) input=editExtra inputmode="decimal" aria-label="Extra per payment" text-align="end" flex=1 min-width=0 testId="extra"
                   row
                     text "Lump sum each year"
-                    input value=lumpText input=editLump inputmode="decimal" aria-label="Lump sum each year" text-align="end" flex=1 min-width=0 testId="lump"
+                    input value=grouped(lumpText) input=editLump inputmode="decimal" aria-label="Lump sum each year" text-align="end" flex=1 min-width=0 testId="lump"
                   footer
                     text (overpaying ? `Paid off ${lasts(mortgage.monthsSaved)} sooner, saving ${whole(mortgage.interestSaved)} in interest.` : "Every extra dollar goes to the principal: the mortgage ends sooner and costs less interest.")
                 section

@@ -12,6 +12,10 @@ Withdraw switch turns it into a drawdown calculator: a balance, a periodic withd
 rises with inflation, and how long the money lasts (or that it never runs out). Scenarios can be
 saved and compared.
 
+Currency fields (starting balance, additions, withdrawals, home price, down payment,
+overpayments) group their thousands as you type (`20000` reads `20,000`), and so does the amount
+typed on the converter's keypad.
+
 A third tab, **Mortgage**: home price, down payment, rate, amortization, term, payment frequency
 (monthly to accelerated weekly) and compounding (semi-annual for Canada, monthly for the US). It
 shows the payment, total interest and total paid, when it's paid off, the balance and interest at
@@ -78,6 +82,11 @@ bun exact.mjs test android   # the same tests on Android (ANDROID_SERIAL names t
     above the `init` block that builds the BillingClient. Declared below it, the listener is still
     null at build time and Play Billing 9 throws "Please provide a valid listener", which crashed
     every real launch (the agent's substituted store never hit it).
+  - `host/apple/Sources/ExactKit/IOS/SegmentsIOS.swift`: `available(_:forActivation:)`, backported
+    from Exact `main`. At the pin a segmented control in a grouped list (Growth's Grow / Withdraw)
+    was left disabled when the app refreshed while its row was scrolled out or its screen was
+    covered (the chart, the year table, the save sheet), so the first taps after coming back were
+    ignored. `main` already has it: drop the patch when the pin moves.
 - `gradle.lockfile` and `gradle-verification.xml` are the locked Gradle graph (Play Billing from
   the purchases module); regenerate with `bun exact.mjs android --write-locks` when it changes.
 
