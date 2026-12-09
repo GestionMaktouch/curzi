@@ -94,14 +94,14 @@ test "a currency is added from the sheet and kept"
   expect tree has "row-THB"
 
 test "the long-press menu removes a currency"
-  tap "row-GBP" contextmenu
+  tap "body-GBP" contextmenu
   tap "menu-delete"
   clock data
   expect tree missing "row-GBP"
   expect state codes.length == 3
 
 test "a long press pins a currency, and every other row shows its rate"
-  tap "row-CAD" contextmenu
+  tap "body-CAD" contextmenu
   tap "menu-pin"
   expect state pinned == "CAD"
   expect state codes.0 == "CAD"
@@ -113,7 +113,7 @@ test "a long press pins a currency, and every other row shows its rate"
   reload
   expect state pinned == "CAD"
   expect state codes.0 == "CAD"
-  tap "row-CAD" contextmenu
+  tap "body-CAD" contextmenu
   tap "menu-pin"
   expect state pinned == ""
   expect state codes.0 == "CAD"
@@ -126,6 +126,16 @@ test "the grip drags a currency to another slot" on web
   expect state codes.0 == "CAD"
   reload
   expect state codes.0 == "CAD"
+
+// The grip is not part of what a long press opens the menu on: a finger held on it still lifts the row.
+// On the web only: iOS and Android refuse a long press on a view that answers none, which says the same.
+test "a long press on the grip opens no menu" on web
+  tap "grip-CAD" contextmenu
+  expect state aimed == ""
+  tap "body-CAD" contextmenu
+  expect state aimed == "CAD"
+  tap "menu-pin"
+  expect state pinned == "CAD"
 
 test "decimals can be switched off in Settings, rounding every amount"
   tap "open-settings"

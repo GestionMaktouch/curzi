@@ -422,32 +422,36 @@ component Curzi
                           image "symbol:add"
                           text "Add another currency"
                       else
-                        // The grip drags the row to another slot; a long press opens Pin and Delete.
-                        row contextmenu=aim(r.code) contextPopover="row-menu"
-                          flex-wrap="wrap" align-items="center" gap=10 padding="12px 14px" margin-bottom=10 border-radius=16
+                        // The card: the grip drags the row to another slot, and a long press on the rest opens Pin and
+                        // Delete. The grip sits beside the part that opens the menu, not inside it: a finger held on
+                        // the grip before dragging would otherwise open the menu, and the row would never lift.
+                        row align-items="center" gap=10 padding="0 14px" margin-bottom=10 border-radius=16
                           width="100%" box-sizing="border-box" background-color="-exact-secondary-background" testId=`row-${r.code}`
                           // The row being typed in is outlined in the accent; every row carries the border so none moves.
                           border-width=2 border-style="solid" border-color=(keypad and r.code == base ? "AccentColor" : "transparent")
+                          // The grip's glyph stops growing at 24px: at the largest text sizes the amount needs the width.
                           box reorderFor="rates" touch-action="none" aria-label=`Drag ${r.name} to reorder` padding=6 testId=`grip-${r.code}`
-                            image "symbol:reorder" color="-exact-tertiary-label"
-                          text r.flag aria-hidden=true
-                          text r.code font-weight=600 aria-label=r.name testId=`code-${r.code}`
-                          if r.code == pinned
-                            image "symbol:pin" color="-exact-secondary-label" aria-label="Pinned" testId=`pinned-${r.code}`
-                          // The amount, and under it the pinned currency's rate, at the row's end; at accessibility
-                          // text sizes it takes a line of its own.
-                          column flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0
-                            // The amount is a number you tap, not a form field; the base row shows what you typed.
-                            row press=begin(r.code) role="button" tabindex=0 justify-content="end" min-width=0 padding="4px 0"
-                              aria-label=`Amount in ${r.name}` testId=`amount-${r.code}`
-                              text (r.code == base ? groupedExpr(draft == "" ? held : draft) : money(convert(amount, baseRate, r.rate), decimals))
-                                font-family="ui-monospace" font-size="1.25rem" font-weight=600 font-variant-numeric="tabular-nums"
-                                // While editing: grey until the first key replaces the old number, then the accent.
-                                color=(keypad and r.code == base ? (fresh or draft == "" ? "-exact-secondary-label" : "AccentColor") : "-exact-label")
-                                -exact-fit="shrink" white-space="nowrap" min-width=0
-                            if pinned != "" and r.code != pinned
-                              text `1 ${pinned} → ${rateText(convert(1, pinnedRate, r.rate))} ${r.code}` font="-exact-footnote"
-                                color="-exact-secondary-label" font-variant-numeric="tabular-nums" text-align="end" testId=`rate-${r.code}`
+                            image "symbol:reorder" color="-exact-tertiary-label" font-size="min(-exact-body, 24px)"
+                          row contextmenu=aim(r.code) contextPopover="row-menu" flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0
+                            flex-wrap="wrap" align-items="center" gap=10 padding="12px 0" testId=`body-${r.code}`
+                            text r.flag aria-hidden=true
+                            text r.code font-weight=600 aria-label=r.name testId=`code-${r.code}`
+                            if r.code == pinned
+                              image "symbol:pin" color="-exact-secondary-label" aria-label="Pinned" testId=`pinned-${r.code}`
+                            // The amount, and under it the pinned currency's rate, at the row's end; at accessibility
+                            // text sizes it takes a line of its own.
+                            column flex-grow=1 flex-shrink=1 flex-basis="8rem" min-width=0
+                              // The amount is a number you tap, not a form field; the base row shows what you typed.
+                              row press=begin(r.code) role="button" tabindex=0 justify-content="end" min-width=0 padding="4px 0"
+                                aria-label=`Amount in ${r.name}` testId=`amount-${r.code}`
+                                text (r.code == base ? groupedExpr(draft == "" ? held : draft) : money(convert(amount, baseRate, r.rate), decimals))
+                                  font-family="ui-monospace" font-size="1.25rem" font-weight=600 font-variant-numeric="tabular-nums"
+                                  // While editing: grey until the first key replaces the old number, then the accent.
+                                  color=(keypad and r.code == base ? (fresh or draft == "" ? "-exact-secondary-label" : "AccentColor") : "-exact-label")
+                                  -exact-fit="shrink" white-space="nowrap" min-width=0
+                              if pinned != "" and r.code != pinned
+                                text `1 ${pinned} → ${rateText(convert(1, pinnedRate, r.rate))} ${r.code}` font="-exact-footnote"
+                                  color="-exact-secondary-label" font-variant-numeric="tabular-nums" text-align="end" testId=`rate-${r.code}`
               if keypad
                 Keypad(key=key, done=done, equals=hasOperator)
           if e.name == "add"
